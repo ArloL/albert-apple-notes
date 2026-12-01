@@ -1,0 +1,27 @@
+[project]
+name = "albert-apple-notes"
+version = "1.0"
+description = "Albert launcher plugin: Apple Notes titles and contents in the global search"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --import-mode=importlib"
+pythonpath = ["tests", "tests/stubs"]
+markers = ["real_db: reads the local Apple Notes database (skipped if unreadable)"]
+
+[tool.ruff]
+line-length = 100
+builtins = ["debug", "info", "warning", "critical"]  # injected by Albert
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
