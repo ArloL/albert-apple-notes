@@ -1,4 +1,8 @@
-.venv/
+### Python ###
+
 __pycache__/
+
+# Add custom entries after this line to be preserved during automated updates
+.venv/
 .pytest_cache/
 .ruff_cache/
