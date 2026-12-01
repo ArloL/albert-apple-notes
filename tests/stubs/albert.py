@@ -15,10 +15,17 @@ class IndexQueryHandler:
     def setIndexItems(self, items):
         self.index = items
 
+    def rankItems(self, context):
+        return []
 
-class StandardItem:
-    def __init__(self, **kw):
-        self.__dict__.update(kw)
+
+class QueryContext:
+    def __init__(self, query):
+        self.query = query
+
+
+class Item:
+    pass
 
 
 class IndexItem:
