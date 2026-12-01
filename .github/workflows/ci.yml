@@ -1,11 +1,14 @@
 name: CI
 on:
   push:
+    branches:
+    - main
   pull_request:
+  workflow_dispatch:
 permissions: {}
 jobs:
   test:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest # tests use a synthetic Notes DB; macOS runners queued for 10+ min
     timeout-minutes: 10
     permissions:
       contents: read
