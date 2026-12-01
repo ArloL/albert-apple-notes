@@ -1,6 +1,6 @@
 # Apple Notes for Albert
 
-[Albert](https://albertlauncher.github.io/) plugin that puts Apple Notes into the global search: type any word from a note's title or text and the note shows up next to your apps. Enter opens it in Notes.
+[Albert](https://albertlauncher.github.io/) plugin that puts Apple Notes into the global search: type any word from a note's title or text and the note shows up next to your apps, with the text around the match below its title. Enter opens it in Notes.
 
 Raycast and Alfred only search notes behind a keyword, and other apps can't use Spotlight's Notes index. This plugin reads the Notes database directly (read-only) and re-indexes within 2 s of any change.
 

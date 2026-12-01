@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import gzip
+import re
 import sqlite3
 import threading
 import time
+import unicodedata
 import weakref
 from pathlib import Path
 from typing import NamedTuple
@@ -16,8 +18,8 @@ from albert import (
     Icon,
     IndexItem,
     IndexQueryHandler,
+    Item,
     PluginInstance,
-    StandardItem,
     openUrl,
 )
 
@@ -39,6 +41,7 @@ NOTES_APP = Path("/System/Applications/Notes.app")
 CORE_DATA_EPOCH = 978307200  # 2001-01-01 in Unix time
 POLL_SECONDS = 2.0
 ATTACHMENT_CHAR = chr(0xFFFC)  # object replacement char marks inline attachments
+SNIPPET_WIDTH = 80
 
 QUERY = """
 select n.ZIDENTIFIER,
@@ -159,6 +162,61 @@ def subtext(note: Note) -> str:
     return " · ".join(parts)
 
 
+def _fold(text: str) -> str:
+    """Case- and diacritic-insensitive form with the same length, so positions carry over."""
+    return "".join(unicodedata.normalize("NFD", c)[0].lower()[:1] for c in text)
+
+
+def snippet(body: str, query: str) -> str | None:
+    """Excerpt of `body` around the earliest word starting with a query word."""
+    text = " ".join(body.split())
+    folded = _fold(text)
+    starts = [
+        m.start()
+        for word in _fold(query).split()
+        if (m := re.search(r"(?<!\w)" + re.escape(word), folded))
+    ]
+    if not starts:
+        return None
+    pos = min(starts)
+    start = max(0, pos - SNIPPET_WIDTH // 3)
+    if start:
+        start = text.find(" ", start, pos) + 1 or start
+    end = start + SNIPPET_WIDTH
+    if end < len(text) and (cut := text.rfind(" ", pos, end)) > pos:
+        end = cut
+    return ("… " if start else "") + text[start:end].strip() + (" …" if end < len(text) else "")
+
+
+class NoteItem(Item):
+    def __init__(self, note: Note, last_query: list[str]):
+        Item.__init__(self)
+        self.note = note
+        self.last_query = last_query
+        self._subtext = (None, "")
+
+    def id(self) -> str:
+        return self.note.identifier
+
+    def text(self) -> str:
+        return self.note.title or "(untitled)"
+
+    def subtext(self) -> str:
+        query = self.last_query[0]
+        if self._subtext[0] != query:
+            self._subtext = (query, snippet(self.note.body, query) or subtext(self.note))
+        return self._subtext[1]
+
+    def inputActionText(self) -> str:
+        return self.text()
+
+    def icon(self) -> Icon:
+        return Icon.fileType(NOTES_APP)
+
+    def actions(self) -> list[Action]:
+        return [Action("open", "Open in Notes", lambda: openUrl(self.note.url))]
+
+
 def _watch(ref: weakref.ref, stop: threading.Event, db: Path, poll: float):
     last = db_stamp(db)
     while not stop.wait(poll):
@@ -178,6 +236,7 @@ class Plugin(PluginInstance, IndexQueryHandler):
         PluginInstance.__init__(self)
         IndexQueryHandler.__init__(self)
         self.db = db
+        self._last_query = [""]  # shared with items; they must not reference the plugin
         self._stop = threading.Event()
         threading.Thread(
             target=_watch,
@@ -198,17 +257,15 @@ class Plugin(PluginInstance, IndexQueryHandler):
     def items_for(self, notes: list[Note]) -> list[IndexItem]:
         index = []
         for note in notes:
-            item = StandardItem(
-                id=note.identifier,
-                text=note.title or "(untitled)",
-                subtext=subtext(note),
-                icon_factory=lambda: Icon.fileType(NOTES_APP),
-                actions=[Action("open", "Open in Notes", lambda u=note.url: openUrl(u))],
-            )
+            item = NoteItem(note, self._last_query)
             index.append(IndexItem(item, note.title))
             if note.body:
                 index.append(IndexItem(item, note.body))
         return index
+
+    def rankItems(self, context):
+        self._last_query[0] = context.query
+        return IndexQueryHandler.rankItems(self, context)
 
     def updateIndexItems(self):
         try:
